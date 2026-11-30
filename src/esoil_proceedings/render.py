@@ -74,11 +74,15 @@ class ProgramSection:
 
     @property
     def kicker(self) -> str:
-        return "" if self.is_masterclasses else f"Секция {self.order}"
+        return (
+            ""
+            if self.key in {"masterclasses", "interactive", "scientific_events"}
+            else f"Секция {self.order}"
+        )
 
     @property
     def toc_heading(self) -> str:
-        if self.is_masterclasses:
+        if self.key in {"masterclasses", "interactive", "scientific_events"}:
             return self.title
         return f"Секция {self.order}. {self.title}"
 
@@ -133,11 +137,15 @@ class DisplaySection:
 
     @property
     def kicker(self) -> str:
-        return "" if self.is_masterclasses else f"Секция {self.order}"
+        return (
+            ""
+            if self.key in {"masterclasses", "interactive", "scientific_events"}
+            else f"Секция {self.order}"
+        )
 
     @property
     def toc_heading(self) -> str:
-        if self.is_masterclasses:
+        if self.key in {"masterclasses", "interactive", "scientific_events"}:
             return self.title
         return f"Секция {self.order}. {self.title}"
 

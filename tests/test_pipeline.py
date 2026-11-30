@@ -364,6 +364,33 @@ class ProgramRegressionTests(unittest.TestCase):
         result = normalize_submissions(samples, ["confirmed"], ["Гласный доклад"])
         self.assertEqual(len(result), 1)
 
+    def test_interactive_track_is_included_regardless_of_type(self):
+        samples = [
+            raw(
+                code="INTERACTIVE",
+                track={"id": 48},
+                submission_type={"name": "Командная активность"},
+            ),
+            raw(code="OTHER", track={"id": 47}, submission_type={"name": "Командная активность"}),
+            raw(code="REJECTED", state="rejected", track={"id": 48}),
+            raw(code="ACCEPTED", state="accepted", track={"id": 48}),
+            raw(code="NORMAL"),
+        ]
+        result = normalize_submissions(
+            samples, ["confirmed"], ["Гласный доклад"], include_tracks=[48]
+        )
+        self.assertEqual([s.code for s in result], ["INTERACTIVE", "NORMAL"])
+        config = load_render_config(CONFIG, ROOT)
+        display = build_display_model(
+            result, config.program_sections, config.pretalx_section_mapping
+        )
+        self.assertEqual([s.key for s in display.sections], ["biota", "interactive"])
+        self.assertEqual(display.sections[-1].toc_heading, "Интерактивные мероприятия")
+        self.assertEqual(display.sections[-1].kicker, "")
+        tex, _ = render_latex(result, CONFIG, ROOT)
+        self.assertIn("section:interactive", tex)
+        self.assertIn("submission:INTERACTIVE", tex)
+
     def test_program_order_plenary_groups_and_presentation(self):
         samples = [
             normalize(raw(code="BIO")),
@@ -397,6 +424,7 @@ class ProgramRegressionTests(unittest.TestCase):
             os.environ, {"PRETALX_BASE_URL": "https://conf.esoil.ru", "PRETALX_EVENT": "pgb2026"}
         ):
             config = load_config(CONFIG)
+        self.assertEqual(config.include_tracks, (48,))
         self.assertEqual(config.affiliation_registry.canonicalize("МГУ имени М.В. Ломоносова"), MSU)
 
 

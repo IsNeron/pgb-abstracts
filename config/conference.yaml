@@ -85,6 +85,16 @@ program:
       title: "Мастер-классы"
       subtitle: null
 
+    - key: interactive
+      order: 11
+      title: "Интерактивные мероприятия"
+      subtitle: null
+
+    - key: scientific_events
+      order: 12
+      title: "Научно-практические мероприятия"
+      subtitle: null
+
 pretalx_section_mapping:
   27: genesis
   28: fertility
@@ -96,8 +106,12 @@ pretalx_section_mapping:
   38: giants
   39: horizons
   46: masterclasses
+  48: interactive
+  47: scientific_events
 
 proceedings:
+  # Include confirmed entries of these tracks regardless of submission type.
+  include_tracks: [48]
   include_states:
     - confirmed
   include_submission_types:

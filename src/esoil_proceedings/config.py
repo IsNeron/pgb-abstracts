@@ -23,6 +23,7 @@ class ConferenceConfig:
     include_submission_types: tuple[str, ...]
     affiliation_registry: AffiliationRegistry
     keyword_common_words: tuple[str, ...]
+    include_tracks: tuple[int | str, ...] = ()
 
 
 def load_config(path: Path) -> ConferenceConfig:
@@ -58,6 +59,11 @@ def load_config(path: Path) -> ConferenceConfig:
         _nonempty_string(value, "proceedings.include_submission_types item")
         for value in include_types_value
     )
+    include_tracks = proceedings.get("include_tracks", [])
+    if not isinstance(include_tracks, list) or not all(
+        type(value) is int or isinstance(value, str) and value.strip() for value in include_tracks
+    ):
+        raise ConfigError("proceedings.include_tracks must be a list of track IDs")
     normalization = _mapping(document.get("normalization", {}), "normalization")
     aliases = normalization.get("affiliation_aliases", [])
     if not isinstance(aliases, list) or not all(isinstance(x, dict) for x in aliases):
@@ -76,6 +82,7 @@ def load_config(path: Path) -> ConferenceConfig:
         include_submission_types=include_submission_types,
         affiliation_registry=registry,
         keyword_common_words=tuple(common),
+        include_tracks=tuple(include_tracks),
     )
 
 

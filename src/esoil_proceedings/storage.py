@@ -49,12 +49,15 @@ def write_proceedings(
     include_states: tuple[str, ...],
     include_submission_types: tuple[str, ...],
     submissions: list[Submission],
+    *,
+    include_tracks: tuple[int | str, ...] = (),
 ) -> None:
     document = {
         "schema_version": 2,
         "event": event,
         "include_states": list(include_states),
         "include_submission_types": list(include_submission_types),
+        "include_tracks": list(include_tracks),
         "submissions": [submission.to_dict() for submission in submissions],
     }
     path.parent.mkdir(parents=True, exist_ok=True)

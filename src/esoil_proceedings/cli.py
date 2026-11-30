@@ -10,6 +10,7 @@ from .config import ConferenceConfig, ConfigError, load_config
 from .models import Submission, ValidationRecord
 from .normalize import normalize_submissions
 from .pretalx import PretalxClient, PretalxError
+from .publication import build_publication_documents
 from .render import BuildError, build_pdf, render_preview
 from .storage import (
     read_proceedings,
@@ -42,12 +43,26 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "command",
-        choices=("fetch", "normalize", "validate", "build", "render-preview", "all"),
+        choices=(
+            "fetch",
+            "normalize",
+            "validate",
+            "build",
+            "render-preview",
+            "all",
+            "publication-documents",
+        ),
     )
     parser.add_argument(
         "--force",
         action="store_true",
         help="build even when validation contains structural errors",
+    )
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("build/publication"),
+        help="destination for publication-documents (default: build/publication)",
     )
     return parser
 
@@ -56,6 +71,10 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         load_dotenv(dotenv_path=Path(".env"), override=False)
+        if args.command == "publication-documents":
+            for path in build_publication_documents(args.config, output_dir=args.output_dir):
+                print(path)
+            return 0
         config = load_config(args.config)
         if args.command in {"fetch", "all"}:
             run_fetch(config, announce=args.command != "all")
@@ -130,6 +149,7 @@ def run_normalize(config: ConferenceConfig, *, announce: bool = True) -> list[Su
         speaker_emails,
         config.affiliation_registry,
         config.keyword_common_words,
+        include_tracks=config.include_tracks,
     )
     records = validate_submissions(submissions)
     write_qa_reports(Path("build"), records)
@@ -141,6 +161,7 @@ def run_normalize(config: ConferenceConfig, *, announce: bool = True) -> list[Su
         config.include_states,
         config.include_submission_types,
         submissions,
+        include_tracks=config.include_tracks,
     )
     if announce:
         print(f"Included: {len(submissions)}")
