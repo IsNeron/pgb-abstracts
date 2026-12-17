@@ -56,7 +56,10 @@ def build_publication_documents(
     project_root = config_path.resolve().parent.parent
     config = load_render_config(config_path, project_root)
     display = build_display_model(
-        submissions, config.program_sections, config.pretalx_section_mapping
+        submissions,
+        config.program_sections,
+        config.pretalx_section_mapping,
+        config.submission_section_mapping,
     )
     ordered = list(display.plenary.submissions) if display.plenary else []
     ordered.extend(s for group in display.sections for s in group.submissions)

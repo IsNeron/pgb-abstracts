@@ -14,8 +14,14 @@
     "Segoe UI Symbol:mode=harf;"
   })
 }
-\setmainfont{Libertinus Serif}[RawFeature={fallback=proceedingsseriffallback}]
-\setsansfont{Libertinus Sans}[RawFeature={fallback=proceedingssansfallback}]
+\setmainfont{Arial}[
+  UprightFont=arial.ttf,BoldFont=arialbd.ttf,
+  ItalicFont=ariali.ttf,BoldItalicFont=arialbi.ttf,
+  RawFeature={fallback=proceedingssansfallback}]
+\setsansfont{Arial}[
+  UprightFont=arial.ttf,BoldFont=arialbd.ttf,
+  ItalicFont=ariali.ttf,BoldItalicFont=arialbi.ttf,
+  RawFeature={fallback=proceedingssansfallback}]
 \setmonofont{DejaVu Sans Mono}
 \newfontfamily\cyrillicfonttt{DejaVu Sans Mono}[Script=Cyrillic]
 \usepackage{microtype}
@@ -30,13 +36,15 @@
 \usepackage{needspace}
 \usepackage{ragged2e}
 \usepackage{enumitem}
+\urlstyle{same}
+\setlength{\JustifyingParindent}{0pt}
 
 \definecolor{ProceedingsRed}{HTML}{A51F16}
 \definecolor{ProceedingsDark}{HTML}{3E3E3E}
 \definecolor{ProceedingsBand}{HTML}{F1B18D}
 \definecolor{ProceedingsLight}{HTML}{FFF4E5}
 \hypersetup{hidelinks,unicode=true}
-\setlength{\parindent}{1.25em}
+\setlength{\parindent}{0pt}
 \setlength{\parskip}{0pt}
 \setlength{\emergencystretch}{2em}
 \tolerance=1500
@@ -48,18 +56,25 @@
   \fancyhf{}
   \fancyhead[C]{
     \begin{tikzpicture}[remember picture,overlay]
-      \node[anchor=north west,inner sep=0] at (current page.north west)
-        {\includegraphics[width=\paperwidth,height=32mm]{\detokenize{ {{- background_path -}} }}};
-      \node[anchor=north,text width=.80\paperwidth,align=center,font=\sffamily,
-            fill=white,fill opacity=.84,text opacity=1,rounded corners=1pt,
-            inner xsep=3mm,inner ysep=2.2mm]
-        at ([yshift=-3.5mm]current page.north)
-        {\fontsize{10.2}{11.7}\selectfont\bfseries
-         {{ conference.edition|upper|tex }} ВСЕРОССИЙСКАЯ КОНФЕРЕНЦИЯ\\[-.5pt]
-         \fontsize{9.3}{10.8}\selectfont МОЛОДЫХ УЧЕНЫХ С МЕЖДУНАРОДНЫМ УЧАСТИЕМ\\[1.2pt]
-         \fontsize{10.4}{12}\selectfont\textcolor{ProceedingsRed}{«{{ conference.title|upper|tex_title }}»}\\[1.2pt]
-         \fontsize{8.8}{10.2}\selectfont\mdseries
-         {{ conference.dates|tex }}\enspace{}\textbar\enspace{}{{ conference.organization|tex }}\enspace{}\textbar\enspace{}{{ conference.city|tex }} };
+      \begin{scope}
+        \clip (current page.north west) rectangle
+          ([yshift=-31mm]current page.north east);
+        \node[anchor=north west,inner sep=0] at (current page.north west)
+          {\includegraphics[width=\paperwidth]{\detokenize{ {{- header_background_path -}} }}};
+        \fill[white,opacity=.55] (current page.north west) rectangle
+          ([yshift=-31mm]current page.north east);
+      \end{scope}
+      \node[anchor=north,text width=.95\paperwidth,align=center,
+            font=\sffamily\mdseries,text=black,inner sep=0]
+        at ([yshift=-4.5mm]current page.north)
+        {\fontsize{11}{14}\selectfont\frenchspacing
+         \spaceskip=3.06pt plus0pt minus0pt\xspaceskip=0pt
+         {{ conference.edition|upper|tex }} ВСЕРОССИЙСКАЯ КОНФЕРЕНЦИЯ\\
+         МОЛОДЫХ УЧЕНЫХ С МЕЖДУНАРОДНЫМ УЧАСТИЕМ\\[.5pt]
+         {\fontsize{14}{16}\selectfont\bfseries\spaceskip=3.89pt plus0pt minus0pt
+          «{{ conference.title|upper|tex_title }}»}\\[.5pt]
+         \fontsize{11}{13}\selectfont\spaceskip=3.06pt plus0pt minus0pt
+         {{ conference.dates|tex }}\enspace{}\textbar\enspace{}{{ conference.organization|tex }}\enspace{}\textbar\enspace{}{{ conference.city|upper|tex }} };
     \end{tikzpicture}%
   }
   \fancyfoot[C]{\sffamily\small\thepage}
@@ -77,6 +92,7 @@
 {% include "cover.tex.j2" %}
 {% include "imprint.tex.j2" %}
 {% include "contents.tex.j2" %}
+\newgeometry{top=36mm,bottom=18mm,left=18mm,right=18mm,headheight=28mm,headsep=3mm}
 
 {% if plenary %}
 {% set section = plenary %}

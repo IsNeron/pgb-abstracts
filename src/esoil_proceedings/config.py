@@ -24,6 +24,8 @@ class ConferenceConfig:
     affiliation_registry: AffiliationRegistry
     keyword_common_words: tuple[str, ...]
     include_tracks: tuple[int | str, ...] = ()
+    editorial_path: Path | None = None
+    include_submission_codes: tuple[str, ...] = ()
 
 
 def load_config(path: Path) -> ConferenceConfig:
@@ -65,6 +67,13 @@ def load_config(path: Path) -> ConferenceConfig:
     ):
         raise ConfigError("proceedings.include_tracks must be a list of track IDs")
     normalization = _mapping(document.get("normalization", {}), "normalization")
+    include_codes = proceedings.get("include_submission_codes", [])
+    if not isinstance(include_codes, list):
+        raise ConfigError("proceedings.include_submission_codes must be a list")
+    include_submission_codes = tuple(
+        _nonempty_string(value, "proceedings.include_submission_codes item")
+        for value in include_codes
+    )
     aliases = normalization.get("affiliation_aliases", [])
     if not isinstance(aliases, list) or not all(isinstance(x, dict) for x in aliases):
         raise ConfigError("normalization.affiliation_aliases must be a list of mappings")
@@ -83,6 +92,10 @@ def load_config(path: Path) -> ConferenceConfig:
         affiliation_registry=registry,
         keyword_common_words=tuple(common),
         include_tracks=tuple(include_tracks),
+        include_submission_codes=include_submission_codes,
+        editorial_path=(path.parent / document["editorial_file"]).resolve()
+        if document.get("editorial_file")
+        else None,
     )
 
 

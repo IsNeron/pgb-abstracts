@@ -1,3 +1,5 @@
+editorial_file: editorial-2026-12-01.yaml
+
 conference:
   year: 2026
   edition: X
@@ -31,6 +33,7 @@ publication:
 
 assets:
   background: "templates/background.png"
+  header_background: "templates/header-background.png"
   logo: "templates/logo.png"
   sponsors:
     official:
@@ -109,7 +112,13 @@ pretalx_section_mapping:
   48: interactive
   47: scientific_events
 
+# Explicit editorial placement; the original Pretalx track remains in the source data.
+submission_section_mapping:
+  GZUGYN: scientific_events
+  F7AH9T: scientific_events
+
 proceedings:
+  include_submission_codes: [GZUGYN, F7AH9T]
   # Include confirmed entries of these tracks regardless of submission type.
   include_tracks: [48]
   include_states:

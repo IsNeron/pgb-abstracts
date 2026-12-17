@@ -29,6 +29,44 @@ MARKDOWN = MarkdownIt("commonmark", {"html": True})
 # Reference numbering is editorial content. CommonMark lists would renumber even
 # explicitly nonconsecutive source numbers, so retain those markers as plain text.
 MARKDOWN.disable("list")
+LIST_LINE = re.compile(
+    r"^[ \t]*(?:(?:\d{1,3}[.)]|\(\d{1,3}\))(?!\d)(?:[ \t]+|(?=[A-ZА-ЯЁ]))|[•●▪*+–—-][ \t]+)"
+)
+REFERENCES_HEADING = re.compile(
+    r"^[ \t]*(?:Список (?:использованной )?литературы|Литературные источники|"
+    r"Литература|Библиография|Источники|References)[:.]?[ \t]*$",
+    re.I,
+)
+
+
+def _preserve_list_lines(source: str) -> str:
+    """Keep explicit source item boundaries without CommonMark renumbering.
+
+    Ordinary wrapped prose stays a paragraph. Labels, spelling and inline markup
+    are retained verbatim; decimals are not list markers.
+    """
+    lines = source.split("\n")
+    output: list[str] = []
+    fenced = False
+    for index, line in enumerate(lines):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        marked = not fenced and (LIST_LINE.match(line) or REFERENCES_HEADING.match(line))
+        if marked and output and output[-1].strip():
+            output.append("")
+        output.append(line)
+        if marked and index + 1 < len(lines):
+            following = lines[index + 1]
+            # Indented/lowercase continuation lines can belong to a wrapped item.
+            # A new unindented sentence after a complete item closes the list.
+            if REFERENCES_HEADING.match(line) or (
+                following
+                and not following[0].isspace()
+                and re.match(r"[A-ZА-ЯЁ]", following)
+                and line.rstrip().endswith((".", ";", ":", "!", "?"))
+            ):
+                output.append("")
+    return "\n".join(output)
 
 
 class SemanticParser(HTMLParser):
@@ -116,7 +154,7 @@ def normalize_richtext(value: str | None) -> dict[str, Any] | None:
         return None
     source = value.replace("\r\n", "\n").replace("\r", "\n")
     parser = SemanticParser()
-    parser.feed(MARKDOWN.render(source))
+    parser.feed(MARKDOWN.render(_preserve_list_lines(source)))
     parser.close()
     document = parser.document()
     return None if richtext_plain(document).strip() in MISSING_VALUES else document

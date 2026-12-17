@@ -74,15 +74,11 @@ class ProgramSection:
 
     @property
     def kicker(self) -> str:
-        return (
-            ""
-            if self.key in {"masterclasses", "interactive", "scientific_events"}
-            else f"Секция {self.order}"
-        )
+        return "" if self.key in UNNUMBERED_SECTIONS else f"Секция {self.order}"
 
     @property
     def toc_heading(self) -> str:
-        if self.key in {"masterclasses", "interactive", "scientific_events"}:
+        if self.key in UNNUMBERED_SECTIONS:
             return self.title
         return f"Секция {self.order}. {self.title}"
 
@@ -92,10 +88,12 @@ class RenderConfig:
     conference: ConferenceMetadata
     publication: PublicationMetadata
     background_path: str
+    header_background_path: str
     logo_path: str
     sponsors: SponsorMetadata
     program_sections: tuple[ProgramSection, ...]
     pretalx_section_mapping: dict[str, str]
+    submission_section_mapping: dict[str, str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,15 +135,11 @@ class DisplaySection:
 
     @property
     def kicker(self) -> str:
-        return (
-            ""
-            if self.key in {"masterclasses", "interactive", "scientific_events"}
-            else f"Секция {self.order}"
-        )
+        return "" if self.key in UNNUMBERED_SECTIONS else f"Секция {self.order}"
 
     @property
     def toc_heading(self) -> str:
-        if self.key in {"masterclasses", "interactive", "scientific_events"}:
+        if self.key in UNNUMBERED_SECTIONS:
             return self.title
         return f"Секция {self.order}. {self.title}"
 
@@ -202,6 +196,7 @@ LATEX_REPLACEMENTS = {
 URL_PATTERN = re.compile(r"https?://[^\s]+")
 URL_TRAILING_PUNCTUATION = ".,;:!?"
 PLENARY_TYPE = "Пленарный доклад"
+UNNUMBERED_SECTIONS = {"masterclasses", "interactive", "scientific_events"}
 
 
 def latex_escape(value: object) -> str:
@@ -224,6 +219,11 @@ def latex_escape(value: object) -> str:
 def latex_title(value: object) -> str:
     escaped = latex_escape(value)
     return re.sub(r"\s+(\d{4})$", r"~\1", escaped)
+
+
+def latex_submission_title(value: object) -> str:
+    # Explicit taxon correction requested for HBFMQW; authority stays upright.
+    return latex_escape(value).replace("Triticum aestivum", r"\textit{Triticum aestivum}")
 
 
 def mailto_target(value: object) -> str:
@@ -254,9 +254,45 @@ def latex_richtext(value: dict[str, Any] | None) -> str:
             return r"\newline{}"
         return commands[kind] + "{" + "".join(inline(x) for x in node["children"]) + "}"
 
-    return "\n\n\\par\n\n".join(
-        "".join(inline(x) for x in block["children"]) for block in value["blocks"]
-    )
+    paragraphs: list[str] = []
+    items: list[tuple[str | None, str]] = []
+    list_kind: str | None = None
+
+    def flush_list() -> None:
+        if items:
+            environment = "enumerate" if list_kind == "ordered" else "itemize"
+            left_margin = "1.8em" if list_kind == "ordered" else "1.2em"
+            paragraphs.append(
+                rf"\begin{{{environment}}}[leftmargin={left_margin},labelsep=.4em,"
+                + ("label={}," if list_kind == "ordered" else "")
+                + r"topsep=0pt,partopsep=0pt,itemsep=0pt,parsep=0pt]"
+                + "\n"
+                + "\n".join(
+                    (r"\item[{" + label + "}] " if label else r"\item ") + item
+                    for label, item in items
+                )
+                + "\n"
+                + rf"\end{{{environment}}}"
+            )
+            items.clear()
+
+    for block in value["blocks"]:
+        rendered = "".join(inline(node) for node in block["children"])
+        bullet = re.match(r"^\s*[•●▪*+–—-]\s+", rendered)
+        ordered = re.match(r"^\s*(\d{1,3}[.)]|\(\d{1,3}\))(?!\d)\s*(?=\S)", rendered)
+        if bullet or ordered:
+            kind = "ordered" if ordered else "bullet"
+            if list_kind != kind:
+                flush_list()
+                list_kind = kind
+            marker = ordered or bullet
+            items.append((ordered[1] if ordered else None, rendered[marker.end() :]))
+        else:
+            flush_list()
+            list_kind = None
+            paragraphs.append(rendered)
+    flush_list()
+    return "\n\n\\par\n\n".join(paragraphs)
 
 
 def latex_paragraphs(value: object) -> str:
@@ -270,11 +306,16 @@ def build_display_model(
     submissions: list[Submission],
     program_sections: tuple[ProgramSection, ...],
     section_mapping: dict[str, str],
+    submission_section_mapping: dict[str, str] | None = None,
 ) -> DisplayProceedings:
+    placements = submission_section_mapping or {}
+    known_sections = {section.key for section in program_sections}
+    if invalid := set(placements.values()) - known_sections:
+        raise BuildError(f"Unknown submission section placement: {sorted(invalid)}")
     unknown = [
         submission
         for submission in submissions
-        if str(submission.section.id) not in section_mapping
+        if str(submission.section.id) not in section_mapping and submission.code not in placements
     ]
     if unknown:
         details = "; ".join(
@@ -293,8 +334,8 @@ def build_display_model(
     }
     for submission in submissions:
         displayed = _display_submission(submission)
-        section_key = section_mapping[str(submission.section.id)]
-        if submission.submission_type.name == PLENARY_TYPE:
+        section_key = placements.get(submission.code) or section_mapping[str(submission.section.id)]
+        if submission.submission_type.name == PLENARY_TYPE and submission.code not in placements:
             plenary_grouped[section_key].append(displayed)
         else:
             regular_grouped[section_key].append(displayed)
@@ -416,10 +457,20 @@ def load_render_config(path: Path, project_root: Path) -> RenderConfig:
             copyright=_string(publication.get("copyright", organization), "publication.copyright"),
         ),
         background_path=background,
+        header_background_path=_asset_path(
+            project_root,
+            assets.get("header_background", assets.get("background")),
+            "assets.header_background",
+        ),
         logo_path=logo,
         sponsors=_load_sponsors(assets.get("sponsors"), project_root),
         program_sections=program_sections,
         pretalx_section_mapping=section_mapping,
+        submission_section_mapping=_load_section_mapping(
+            document.get("submission_section_mapping", {}),
+            program_sections,
+            name="submission_section_mapping",
+        ),
     )
 
 
@@ -433,6 +484,7 @@ def render_latex(
         submissions,
         config.program_sections,
         config.pretalx_section_mapping,
+        config.submission_section_mapping,
     )
     template_dir = project_root / "templates"
     environment = Environment(
@@ -443,6 +495,7 @@ def render_latex(
     )
     environment.filters["tex"] = latex_escape
     environment.filters["tex_title"] = latex_title
+    environment.filters["tex_submission_title"] = latex_submission_title
     environment.filters["tex_richtext"] = latex_richtext
     environment.filters["tex_paragraphs"] = latex_paragraphs
     environment.filters["mailto"] = mailto_target
@@ -451,6 +504,7 @@ def render_latex(
             conference=config.conference,
             publication=config.publication,
             background_path=config.background_path,
+            header_background_path=config.header_background_path,
             logo_path=config.logo_path,
             sponsors=config.sponsors,
             plenary=proceedings.plenary,
@@ -730,18 +784,19 @@ def _load_program_sections(value: Any) -> tuple[ProgramSection, ...]:
 
 
 def _load_section_mapping(
-    value: Any, program_sections: tuple[ProgramSection, ...]
+    value: Any,
+    program_sections: tuple[ProgramSection, ...],
+    *,
+    name: str = "pretalx_section_mapping",
 ) -> dict[str, str]:
-    mapping = _mapping(value, "pretalx_section_mapping")
+    mapping = _mapping(value, name)
     known_keys = {section.key for section in program_sections}
     result: dict[str, str] = {}
     for raw_id, raw_key in mapping.items():
         section_id = str(raw_id).strip()
-        key = _string(raw_key, f"pretalx_section_mapping[{section_id}]")
+        key = _string(raw_key, f"{name}[{section_id}]")
         if key not in known_keys:
-            raise BuildError(
-                f"pretalx_section_mapping[{section_id}] references unknown program key: {key}"
-            )
+            raise BuildError(f"{name}[{section_id}] references unknown program key: {key}")
         result[section_id] = key
     return result
 

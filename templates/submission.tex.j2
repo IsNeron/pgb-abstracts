@@ -8,41 +8,42 @@
 \vspace{3mm}
 {% endif %}
 
-{\raggedright\sffamily\fontsize{14.5}{17.8}\selectfont\bfseries\color{ProceedingsDark}
- {{ submission.title|tex }}\par}
-\vspace{4mm}
+{\raggedright\sffamily\fontsize{11}{13}\selectfont\bfseries\color{ProceedingsDark}
+ {{ submission.title|tex_submission_title }}\par}
+\vspace{2.5mm}
 
-{\sffamily\fontsize{10.5}{13}\selectfont
+{\sffamily\fontsize{9}{11}\selectfont
 {% for author in submission.authors -%}
 {{ author.display_name|tex }}{% if author.affiliation_indices %}\textsuperscript{ {{- author.affiliation_indices|join(',') -}} }{% endif %}{% if not loop.last %}, {% endif %}
 {%- endfor %}\par}
 
 {% if submission.affiliations %}
-\vspace{2.5mm}
-{\fontsize{9.3}{11.5}\selectfont
+\vspace{1.5mm}
+{\fontsize{9}{11}\selectfont
 {% for affiliation_id, affiliation in submission.affiliations -%}
 {% if submission.affiliations|length > 1 %}\textsuperscript{ {{- affiliation_id -}} } {% endif %}{{ affiliation|tex }}{% if not loop.last %}; {% endif %}
 {%- endfor %}\par}
 {% endif %}
 
 {% if submission.email %}
-\vspace{2mm}
-{\fontsize{9.2}{11}\selectfont\sffamily
+\vspace{1.5mm}
+{\fontsize{9}{11}\selectfont\sffamily
 \href{mailto:\detokenize{ {{- submission.email|mailto -}} }}{ {{- submission.email|tex -}} }\par}
 {% endif %}
 
 {% if submission.keywords %}
-\vspace{3.5mm}
-\noindent{\fontsize{10}{12.5}\selectfont\textbf{Ключевые слова:}
+\vspace{2mm}
+\noindent{\fontsize{9}{11}\selectfont\textbf{Ключевые слова:}
 {% for keyword in submission.keywords %}{{ keyword|tex }}{% if not loop.last %}, {% endif %}{% endfor %}\par}
 {% endif %}
 
 {% if submission.abstract %}
-\vspace{4mm}
-{\fontsize{10.5}{13.6}\selectfont
-\setlength{\parskip}{.55em}
+\vspace{2.5mm}
+{\fontsize{9}{11}\selectfont
+\setlength{\parskip}{.35em}
 \justifying
 {{ submission.abstract|tex_richtext }}\par}
 {% endif %}
 
+\label{ {{- submission.label|replace('submission:', 'submission-end:') -}} }
 \clearpage

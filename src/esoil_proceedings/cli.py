@@ -7,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from .config import ConferenceConfig, ConfigError, load_config
+from .editorial import apply_editorial
 from .models import Submission, ValidationRecord
 from .normalize import normalize_submissions
 from .pretalx import PretalxClient, PretalxError
@@ -150,7 +151,9 @@ def run_normalize(config: ConferenceConfig, *, announce: bool = True) -> list[Su
         config.affiliation_registry,
         config.keyword_common_words,
         include_tracks=config.include_tracks,
+        include_submission_codes=config.include_submission_codes,
     )
+    apply_editorial(submissions, config.editorial_path)
     records = validate_submissions(submissions)
     write_qa_reports(Path("build"), records)
     write_validation(VALIDATION_PATH, records)

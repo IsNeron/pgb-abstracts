@@ -47,16 +47,19 @@ def normalize_submissions(
     affiliation_registry: AffiliationRegistry | None = None,
     keyword_common_words: Iterable[str] = DEFAULT_COMMON_WORDS,
     include_tracks: Iterable[int | str] = (),
+    include_submission_codes: Iterable[str] = (),
 ) -> list[Submission]:
     tracks = {str(value) for value in include_tracks}
     states = set(include_states)
     types = {name.casefold() for name in include_submission_types}
+    codes = set(include_submission_codes)
     return [
         normalize_submission(raw, speaker_emails, affiliation_registry, keyword_common_words)
         for raw in raw_submissions
         if str(raw.get("state", "")) in states
         and (
             not types
+            or str(raw.get("code", "")) in codes
             or _raw_submission_type_name(raw).casefold() in types
             or (isinstance(raw.get("track"), Mapping) and str(raw["track"].get("id")) in tracks)
         )

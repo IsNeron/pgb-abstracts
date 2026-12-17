@@ -134,6 +134,40 @@ class RichtextTests(unittest.TestCase):
         source = "Литература:\n\n1. Первый источник.\n\n3. Третий источник."
         self.assertEqual(richtext_plain(normalize_richtext(source)), source)
 
+    def test_single_newline_reference_entries_keep_explicit_numbers(self):
+        value = normalize_richtext("Литература\n1. Первый <em>источник</em>.\n3. Третий источник.")
+        self.assertEqual(len(value["blocks"]), 3)
+        tex = latex_richtext(value)
+        self.assertEqual(tex.count(r"\begin{enumerate}"), 1)
+        self.assertIn(r"\item[{1.}] Первый \textit{источник}", tex)
+        self.assertIn(r"\item[{3.}] Третий источник.", tex)
+        self.assertNotIn(r"\item[{2.}]", tex)
+
+    def test_source_bullets_close_before_following_prose(self):
+        for marker in ("•", "-", "*"):
+            value = normalize_richtext(
+                f"Перечень:\n{marker} Первый пункт.\n{marker} Второй пункт.\nСледующий абзац."
+            )
+            tex = latex_richtext(value)
+            self.assertEqual(tex.count(r"\item "), 2)
+            self.assertLess(tex.index(r"\end{itemize}"), tex.index("Следующий абзац."))
+
+    def test_number_without_space_and_decimal_are_distinguished(self):
+        value = normalize_richtext("1.Метаданные.\n2.Рабочий процесс.")
+        tex = latex_richtext(value)
+        self.assertIn(r"\item[{1.}] Метаданные.", tex)
+        self.assertIn(r"\item[{2.}] Рабочий процесс.", tex)
+        decimal = normalize_richtext("1.25 г/см3 — плотность.\nОбёрнутая строка.")
+        self.assertEqual(len(decimal["blocks"]), 1)
+        self.assertNotIn(r"\begin{enumerate}", latex_richtext(decimal))
+
+    def test_parenthesized_source_labels_are_retained(self):
+        value = normalize_richtext("(1) first item.\n(4) second item.")
+        tex = latex_richtext(value)
+        self.assertIn(r"\item[{(1)}] first item.", tex)
+        self.assertIn(r"\item[{(4)}] second item.", tex)
+        self.assertNotIn(r"\item[{(2)}]", tex)
+
 
 class AuthorTests(unittest.TestCase):
     def test_alias_dedup_before_ids_and_no_single_markers(self):
@@ -359,6 +393,42 @@ class KeywordAndQATests(unittest.TestCase):
 
 
 class ProgramRegressionTests(unittest.TestCase):
+    def test_explicit_scientific_events_keep_their_source_tracks(self):
+        samples = [
+            raw(
+                code="GZUGYN",
+                track={"id": 999, "name": "Private track"},
+                submission_type={"name": "Пленарный доклад"},
+            ),
+            raw(code="F7AH9T", track={"id": 32}, submission_type={"name": "Business talk"}),
+            raw(code="OTHER", track={"id": 999}, submission_type={"name": "Business talk"}),
+            raw(code="GZUGYN", state="withdrawn", submission_type={"name": "Business talk"}),
+        ]
+        result = normalize_submissions(
+            samples,
+            ["confirmed"],
+            ["Гласный доклад"],
+            include_submission_codes=["GZUGYN", "F7AH9T"],
+        )
+        self.assertEqual([s.code for s in result], ["GZUGYN", "F7AH9T"])
+        self.assertEqual(result[0].section.id, 999)
+        config = load_render_config(CONFIG, ROOT)
+        display = build_display_model(
+            result,
+            config.program_sections,
+            config.pretalx_section_mapping,
+            config.submission_section_mapping,
+        )
+        self.assertEqual([s.key for s in display.sections], ["scientific_events"])
+        self.assertIsNone(display.plenary)
+        self.assertEqual(display.sections[0].toc_heading, "Научно-практические мероприятия")
+        self.assertEqual(display.sections[0].kicker, "")
+        self.assertEqual(result[1].section.id, 32)
+        tex, _ = render_latex(result, CONFIG, ROOT)
+        self.assertIn("section:scientific_events", tex)
+        self.assertIn("submission:GZUGYN", tex)
+        self.assertIn("submission:F7AH9T", tex)
+
     def test_filters(self):
         samples = [raw(), raw(state="accepted"), raw(submission_type={"name": "Слушатель"})]
         result = normalize_submissions(samples, ["confirmed"], ["Гласный доклад"])
